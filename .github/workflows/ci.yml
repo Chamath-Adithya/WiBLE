@@ -72,3 +72,5 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.10
       - name: Compile BasicProvisioning
         run: arduino-cli compile --fqbn "esp32:esp32:${{ matrix.board }}:PartitionScheme=huge_app" --library "$PWD" examples/BasicProvisioning
+      - name: Compile AuthenticatedProvisioning
+        run: arduino-cli compile --fqbn "esp32:esp32:${{ matrix.board }}:PartitionScheme=huge_app" --library "$PWD" examples/AuthenticatedProvisioning

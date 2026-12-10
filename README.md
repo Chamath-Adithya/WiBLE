@@ -18,3 +18,5 @@ The experimental ECDH and CBC helpers are separate from the provisioning flow. P
 Use `bash tests/run.sh` for the host regression check. See [hardware verification](tests/hardware/README.md) and [contributing](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 WiBLE is distributed under the [MIT license](LICENSE).
+
+The standalone [AuthenticatedProvisioning experiment](examples/AuthenticatedProvisioning/) selects Espressif Security 2 and requires per-device enrollment. Physical validation is pending.
