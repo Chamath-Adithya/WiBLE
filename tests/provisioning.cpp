@@ -1,3 +1,4 @@
+#include "AuthenticatedProvisioning.h"
 #include "BLEManager.h"
 #include "ProvisioningOrchestrator.h"
 #include "StateManager.h"
@@ -31,6 +32,7 @@ ConnectionResult WiFiManager::connect(const String& ssid, const String& password
 }
 
 int main() {
+    assert(!startAuthenticatedProvisioning()); // Host builds lack the Security 2 backend.
     StateManager state;
     BLEManager ble;
     WiFiManager wifi;
