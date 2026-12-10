@@ -42,8 +42,8 @@ jobs:
         python -m pip install --upgrade pip
         pip install platformio==6.1.18
 
-    - name: Check state manager host syntax
-      run: g++ -fsyntax-only src/StateManager.cpp tests/mocks/Arduino.cpp -I src -I src/utils -I tests/mocks -DARDUINO=100 -std=c++17
+    - name: Run provisioning host regressions
+      run: bash tests/run.sh
 
     - name: Build BasicProvisioning for ESP32
       run: pio run -e esp32
@@ -53,3 +53,22 @@ jobs:
         PLATFORMIO_SRC_DIR: examples/SecureProvisioning
         PLATFORMIO_BUILD_DIR: .pio/secure
       run: pio run -e esp32
+
+  arduino:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        board: [esp32, esp32c6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.2.0
+      - name: Install pinned ESP32 core
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.10
+      - name: Compile BasicProvisioning
+        run: arduino-cli compile --fqbn "esp32:esp32:${{ matrix.board }}:PartitionScheme=huge_app" --library "$PWD" examples/BasicProvisioning

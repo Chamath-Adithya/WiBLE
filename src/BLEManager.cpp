@@ -3,6 +3,7 @@
  */
 
 #include "BLEManager.h"
+#include <esp_arduino_version.h>
 #include "utils/LogManager.h"
 
 namespace WiBLE {
@@ -29,6 +30,7 @@ bool BLEManager::initialize(const BLEConfig& config) {
     
     // Initialize BLE Device
     BLEDevice::init(config.deviceName.c_str());
+    BLEDevice::setMTU(config.mtuSize);
     
     // Create Server
     bleServer = BLEDevice::createServer();
@@ -76,7 +78,9 @@ bool BLEManager::initializeServices() {
         WIBLE_STATUS_CHARACTERISTIC,
         BLECharacteristic::PROPERTY_NOTIFY
     );
+#if defined(CONFIG_BT_BLUEDROID_ENABLED)
     statusChar->addDescriptor(new BLE2902());
+#endif
     
     // Control Characteristic (Write)
     controlChar = provisioningService->createCharacteristic(
@@ -93,7 +97,9 @@ bool BLEManager::initializeServices() {
         BLECharacteristic::PROPERTY_NOTIFY
     );
     dataChar->setCallbacks(new CharacteristicCallbacks(this, WIBLE_DATA_CHARACTERISTIC));
+#if defined(CONFIG_BT_BLUEDROID_ENABLED)
     dataChar->addDescriptor(new BLE2902());
+#endif
     
     provisioningService->start();
     
@@ -163,11 +169,12 @@ void BLEManager::ServerCallbacks::onDisconnect(BLEServer* server) {
     }
     
     // Restart advertising if auto-reconnect or configured to do so
-    if (manager->initialized) {
+    if (manager->initialized && manager->advertisingActive) {
         server->startAdvertising();
     }
 }
 
+#if defined(CONFIG_BT_BLUEDROID_ENABLED)
 void BLEManager::ServerCallbacks::onMtuChanged(BLEServer* server, esp_ble_gatts_cb_param_t* param) {
     LogManager::info("BLE MTU Changed: " + String(param->mtu.mtu));
     if (manager->mtuChangeCallback) {
@@ -175,9 +182,11 @@ void BLEManager::ServerCallbacks::onMtuChanged(BLEServer* server, esp_ble_gatts_
     }
 }
 
+#endif
+
 void BLEManager::CharacteristicCallbacks::onWrite(BLECharacteristic* characteristic) {
-    std::string value = characteristic->getValue();
-    std::vector<uint8_t> data(value.begin(), value.end());
+    const auto value = characteristic->getValue();
+    std::vector<uint8_t> data(value.c_str(), value.c_str() + value.length());
     
     if (data.empty()) return;
     
@@ -288,16 +297,15 @@ void BLEManager::startBeacon(String uuid, uint16_t major, uint16_t minor, int8_t
     // Let's use a dummy UUID for now if parsing is complex, or try basic parsing.
     // Actually, BLEUUID class can parse it.
     BLEUUID bleUUID(uuid.c_str());
-    esp_bt_uuid_t rawUUID = *bleUUID.getNative();
-    
-    // Check if it's 128-bit
-    if (rawUUID.len == 16) {
-        for(int i=0; i<16; i++) mfgData += (char)rawUUID.uuid.uuid128[i];
-    } else {
-        // Fallback or error
-        LogManager::error("Invalid Beacon UUID length");
-        return;
-    }
+#if defined(CONFIG_BT_BLUEDROID_ENABLED)
+    const auto* rawUUID = bleUUID.getNative();
+    if (rawUUID->len != 16) return;
+    mfgData.append(reinterpret_cast<const char*>(rawUUID->uuid.uuid128), 16);
+#elif defined(CONFIG_BT_NIMBLE_ENABLED)
+    const auto* rawUUID = bleUUID.getNative();
+    if (rawUUID->u.type != BLE_UUID_TYPE_128) return;
+    mfgData.append(reinterpret_cast<const char*>(rawUUID->u128.value), 16);
+#endif
 
     mfgData += (char)((major >> 8) & 0xFF);
     mfgData += (char)(major & 0xFF);
@@ -307,7 +315,11 @@ void BLEManager::startBeacon(String uuid, uint16_t major, uint16_t minor, int8_t
     
     mfgData += (char)rssiAt1m;
     
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    oAdvertisementData.setManufacturerData(String(mfgData.data(), mfgData.size()));
+#else
     oAdvertisementData.setManufacturerData(mfgData);
+#endif
     
     advertising->setAdvertisementData(oAdvertisementData);
     advertising->setScanResponseData(oScanResponseData);
@@ -330,7 +342,11 @@ void BLEManager::setManufacturerData(uint16_t companyId, uint8_t* data, size_t l
     
     BLEAdvertisementData oAdvertisementData = BLEAdvertisementData();
     oAdvertisementData.setFlags(0x04);
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    oAdvertisementData.setManufacturerData(String(mfgData.data(), mfgData.size()));
+#else
     oAdvertisementData.setManufacturerData(mfgData);
+#endif
     advertising->setAdvertisementData(oAdvertisementData);
 }
 
@@ -351,7 +367,11 @@ void BLEManager::startBroadcasting(uint16_t manufacturerId, const uint8_t* data,
         mfgData += (char)data[i];
     }
     
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    oAdvertisementData.setManufacturerData(String(mfgData.data(), mfgData.size()));
+#else
     oAdvertisementData.setManufacturerData(mfgData);
+#endif
     advertising->setAdvertisementData(oAdvertisementData);
     
     advertising->start();

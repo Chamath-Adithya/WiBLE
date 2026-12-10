@@ -72,7 +72,7 @@ bool WiBLE::begin(const ProvisioningConfig& config) {
         bleConfig.mtuSize = config.mtuSize;
         bleConfig.connectionInterval = config.connectionInterval;
         bleConfig.enableBonding = config.enableBonding;
-        bleManager->initialize(bleConfig);
+        if (!bleManager->initialize(bleConfig)) return false;
     }
     
     if (securityManager) {
@@ -92,7 +92,15 @@ bool WiBLE::begin(const ProvisioningConfig& config) {
         wifiConfig.persistCredentials = config.persistCredentials;
         wifiManager->initialize(wifiConfig);
     }
-    if (orchestrator) orchestrator->initialize(config.securityLevel);
+    if (orchestrator) {
+        orchestrator->initialize(config.requirePinAuth ? SecurityLevel::SECURE : config.securityLevel);
+    }
+    bleManager->onConnection([this](const BLEConnectionInfo&) {
+        stateManager->handleEvent(StateEvent::BLE_CLIENT_CONNECTED);
+    });
+    bleManager->onDisconnection([this](String, uint8_t) {
+        stateManager->handleEvent(StateEvent::BLE_CLIENT_DISCONNECTED);
+    });
     
     initialized = true;
     startTime = millis();
@@ -155,13 +163,17 @@ bool WiBLE::startProvisioning() {
     
     // Trigger state transition
     if (stateManager) {
-        return stateManager->handleEvent(StateEvent::START_ADVERTISING);
+        if (!stateManager->handleEvent(StateEvent::START_ADVERTISING)) return false;
+        if (bleManager && bleManager->startAdvertising()) return true;
+        stateManager->reset();
+        return false;
     }
     
     return false;
 }
 
 void WiBLE::stopProvisioning() {
+    if (bleManager) bleManager->stopAdvertising();
     if (stateManager) {
         stateManager->handleEvent(StateEvent::STOP_ADVERTISING);
     }
@@ -180,6 +192,7 @@ Result<bool> WiBLE::provisionManually(const WiFiCredentials& credentials) {
 }
 
 void WiBLE::clearProvisioning() {
+    stopProvisioning();
     if (wifiManager) {
         wifiManager->clearCredentials();
     }
@@ -362,7 +375,13 @@ void WiBLE::setSecureMode(bool enabled) {}
 bool WiBLE::isSecureConnectionEstablished() const { return false; }
 DeviceInfo WiBLE::getDeviceInfo() const { return DeviceInfo(); }
 ProvisioningMetrics WiBLE::getMetrics() const { return metrics; }
-WiFiCredentials WiBLE::getStoredCredentials() const { return WiFiCredentials(); }
+WiFiCredentials WiBLE::getStoredCredentials() const {
+    WiFiCredentials credentials;
+    if (wifiManager && config.persistCredentials) {
+        wifiManager->loadCredentials(credentials.ssid, credentials.password);
+    }
+    return credentials;
+}
 Result<bool> WiBLE::sendBLEData(const uint8_t* data, size_t length) { return Result<bool>(false); }
 Result<bool> WiBLE::sendWiFiData(const String& endpoint, const String& data) { return Result<bool>(false); }
 void WiBLE::setLogLevel(LogLevel level) {}
