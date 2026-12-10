@@ -27,48 +27,9 @@
 
 ## 🎯 Overview
 
-WiBLE is a next-generation provisioning framework that seamlessly combines **Bluetooth Low Energy (BLE)** and **Wi-Fi** connectivity into a unified, developer-friendly library. It enables IoT devices to be configured securely and reliably through mobile apps, eliminating the complexity of manual network setup.
+WiBLE is an ESP32 Arduino library for experimenting with BLE-based Wi-Fi provisioning. The repository contains a BLE manager, a provisioning state machine, Wi-Fi credential persistence, and example sketches.
 
-### Why WiBLE?
-
-| Feature | Traditional Approach | WiBLE |
-|---------|---------------------|-------|
-| Security | Basic or None | ECDH + AES-256 by default |
-| Error Handling | Manual retries | Automatic with exponential backoff |
-| State Management | Boolean flags | Finite State Machine (FSM) |
-| Connection Time | 30-60s | < 18s |
-| Testing | Manual only | Unit + Integration tests |
-| Documentation | Basic README | Comprehensive API docs |
-
----
-
-## ✨ Features
-
-### 🔒 **Security First**
-- **ECDH Key Exchange** - Perfect Forward Secrecy
-- **AES-256 Encryption** - Military-grade credential protection
-- **Multiple Security Levels** - From hobbyist to enterprise
-- **Credential Storage** - Wi-Fi credentials can be persisted in NVS. Verify board-side flash encryption before relying on at-rest protection.
-
-### 🚀 **Performance Optimized**
-- **< 18s Total Provisioning** - 50% faster than alternatives
-- **MTU Negotiation** - Up to 512 bytes per packet
-- **Chunked Transfer** - Handle large data seamlessly
-- **Connection Pooling** - Multi-device support
-
-### 🛡️ **Production Ready**
-- **Finite State Machine** - Predictable state transitions
-- **Circuit Breaker** - Prevent cascading failures
-- **Auto-Reconnect** - WiFi resilience with exponential backoff
-- **Comprehensive Logging** - Structured, filterable logs
-
-### 👨‍💻 **Developer Friendly**
-- **Simple API** - 5 lines to get started
-- **Event-Driven** - Reactive callbacks
-- **80+ Unit Tests** - High code quality
-- **Rich Examples** - Learn by doing
-
----
+The ESP32 Dev Module builds are verified. The end-to-end authenticated flow, board variants, memory stability, and performance are tracked in the [hardware verification gates](tests/hardware/README.md).
 
 ## 📦 Partition Scheme (Critical!)
 
@@ -196,11 +157,7 @@ IDLE → BLE_ADVERTISING → BLE_CONNECTED → AUTHENTICATING
 ```
 
 #### **2. Security Manager**
-Handles all cryptographic operations:
-- ECDH-P256 key exchange
-- AES-256-CBC/GCM encryption
-- HMAC-SHA256 message authentication
-- Secure random number generation
+Contains ECDH-P256 and AES-CBC primitives. The BLE path still needs peer authentication, authenticated credential transfer, and session lifecycle integration.
 
 #### **3. BLE Manager**
 Manages Bluetooth operations:
@@ -245,10 +202,10 @@ config.securityLevel = SecurityLevel::NONE;
 // Basic pairing
 config.securityLevel = SecurityLevel::BASIC;
 
-// ECDH + AES-256 (recommended)
+// Requires a secure session before accepting credentials
 config.securityLevel = SecurityLevel::SECURE;
 
-// Certificate pinning + AES-256-GCM
+// Reserved mode. Integration and verification pending.
 config.securityLevel = SecurityLevel::ENTERPRISE;
 ```
 
@@ -279,32 +236,7 @@ config.persistCredentials = true;     // Save to NVS
 
 ## 🧪 Testing
 
-### Run Unit Tests
-
-```bash
-# PlatformIO
-pio test -e native
-
-# Arduino
-# Use Arduino IDE's built-in test runner
-```
-
-### Run Integration Tests
-
-```bash
-pio test -e esp32
-```
-
-### Test Coverage
-
-```bash
-# Generate coverage report
-pio test -e native --coverage
-lcov --capture --directory .pio/build/native --output-file coverage.info
-genhtml coverage.info --output-directory coverage_html
-```
-
-Current coverage: **85%** (target: 80%)
+Run `pio run -e esp32` to compile BasicProvisioning for ESP32 Dev Module. CI also compiles SecureProvisioning and checks the host syntax of the state manager. See [local checks](tests/README.md) and the [physical test plan](tests/hardware/README.md).
 
 ---
 
@@ -447,7 +379,7 @@ Built on insights from:
 ## ❓ Frequently Asked Questions (FAQ)
 
 ### How do I provision an ESP32 using Bluetooth?
-WiBLE makes it easy. Simply include the library, set the security level, and call `provisioner.startProvisioning()`. The device will advertise via BLE, allowing your mobile app to connect and send WiFi credentials securely.
+Start with the BasicProvisioning sketch on an isolated test network. Use disposable credentials. Secure client integration is still pending.
 
 ### Is WiBLE secure?
 Use disposable Wi-Fi credentials on an isolated test network. Secure provisioning still needs verification of session establishment, peer authentication, and authenticated credential transfer. NONE mode accepts plaintext.
@@ -456,7 +388,7 @@ Use disposable Wi-Fi credentials on an isolated test network. Secure provisionin
 The current build checks target ESP32 Dev Module. ESP32-C3, ESP32-S3, and ESP32-C6 require separate build and bench verification.
 
 ### Can I use this with Arduino IDE?
-Absolutely. WiBLE is fully compatible with the Arduino framework and can be installed via the Library Manager or by downloading the release from GitHub.
+Use the ESP32 Arduino framework with a compatible toolchain. Install from this repository and follow the partition instructions above.
 
 ---
 
