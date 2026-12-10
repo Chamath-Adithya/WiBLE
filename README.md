@@ -48,7 +48,7 @@ WiBLE is a next-generation provisioning framework that seamlessly combines **Blu
 - **ECDH Key Exchange** - Perfect Forward Secrecy
 - **AES-256 Encryption** - Military-grade credential protection
 - **Multiple Security Levels** - From hobbyist to enterprise
-- **Secure Storage** - Encrypted credentials in NVS
+- **Credential Storage** - Wi-Fi credentials can be persisted in NVS. Verify board-side flash encryption before relying on at-rest protection.
 
 ### 🚀 **Performance Optimized**
 - **< 18s Total Provisioning** - 50% faster than alternatives
@@ -453,7 +453,7 @@ WiBLE makes it easy. Simply include the library, set the security level, and cal
 Use disposable Wi-Fi credentials on an isolated test network. Secure provisioning still needs verification of session establishment, peer authentication, and authenticated credential transfer. NONE mode accepts plaintext.
 
 ### Does it support ESP32-C3 and ESP32-S3?
-Yes, WiBLE supports all ESP32 variants including ESP32-C3, ESP32-S3, and ESP32-C6, as long as they support Bluetooth Low Energy.
+The current build checks target ESP32 Dev Module. ESP32-C3, ESP32-S3, and ESP32-C6 require separate build and bench verification.
 
 ### Can I use this with Arduino IDE?
 Absolutely. WiBLE is fully compatible with the Arduino framework and can be installed via the Library Manager or by downloading the release from GitHub.
@@ -500,3 +500,7 @@ Absolutely. WiBLE is fully compatible with the Arduino framework and can be inst
 <p align="center">
   Built with ❤️ by SOLVEO
 </p>
+
+## Verification status
+
+The ESP32 Dev Module build covers the BasicProvisioning and SecureProvisioning sketches. Secure provisioning still needs an authenticated client handshake and bench verification. ESP32-C6 support is pending a compatible build and physical run. See the [hardware verification gates](tests/hardware/README.md) and use an isolated network with disposable credentials.
