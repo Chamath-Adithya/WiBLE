@@ -7,3 +7,9 @@ Before first boot, install a per-device SRP salt and verifier through the owner'
 On a bench board, check successful first provisioning, a reconnect with stored Wi-Fi after reboot, rejection of an unenrolled client and stale session traffic, and a fresh attempt after incorrect AP credentials. To reprovision, the operator must clear only the Wi-Fi provisioning state while preserving device enrollment. The example relies on vendor session handling. The physical BLE transcript, retry behavior, replay checks and secure factory enrollment remain release gates.
 
 [Espressif provisioning API](https://docs.espressif.com/projects/esp-idf/en/v5.2/esp32/api-reference/provisioning/wifi_provisioning.html)
+
+The sketch calls the library entry point `WiBLE::startAuthenticatedProvisioning()`
+from `AuthenticatedProvisioning.h`. Call it once from setup before initializing
+any other BLE or provisioning service. It owns the Espressif provisioning
+manager for the session and uses the station driver's credential store. A core
+without Security 2 returns false. This entry point has no legacy BLE fallback.
