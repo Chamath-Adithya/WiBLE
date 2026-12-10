@@ -19,7 +19,8 @@ ProvisioningOrchestrator::ProvisioningOrchestrator(
 ) : stateManager(stateMgr), bleManager(bleMgr), wifiManager(wifiMgr), securityManager(secMgr) {
 }
 
-void ProvisioningOrchestrator::initialize() {
+void ProvisioningOrchestrator::initialize(SecurityLevel level) {
+    securityLevel = level;
     // Register for BLE data events
     if (bleManager) {
         bleManager->onDataReceived([this](const String& uuid, const std::vector<uint8_t>& data) {
@@ -39,7 +40,12 @@ void ProvisioningOrchestrator::processBLEData(const String& characteristicUUID, 
 void ProvisioningOrchestrator::handleCredentials(const std::vector<uint8_t>& data) {
     LogManager::info("Received credentials packet (" + String((int)data.size()) + " bytes)");
     
-    stateManager->handleEvent(StateEvent::CREDENTIALS_RECEIVED);
+    const bool requiresSession = securityLevel == SecurityLevel::SECURE ||
+                                 securityLevel == SecurityLevel::ENTERPRISE;
+    if (requiresSession && (!securityManager || !securityManager->isSessionEstablished())) {
+        sendResponse("ERROR", "Secure session required");
+        return;
+    }
     
     // 1. Decrypt
     std::vector<uint8_t> decryptedData;
@@ -66,7 +72,6 @@ void ProvisioningOrchestrator::handleCredentials(const std::vector<uint8_t>& dat
     }
     
     String jsonStr((char*)decryptedData.data(), decryptedData.size());
-    LogManager::debug("Decrypted JSON: " + jsonStr);
     
     // 2. Parse
     WiFiCredentials creds = parseCredentials(jsonStr);
@@ -77,6 +82,7 @@ void ProvisioningOrchestrator::handleCredentials(const std::vector<uint8_t>& dat
     }
     
     // 3. Connect
+    stateManager->handleEvent(StateEvent::CREDENTIALS_RECEIVED);
     stateManager->handleEvent(StateEvent::WIFI_CONNECT_STARTED);
     if (wifiManager) {
         wifiManager->connect(creds.ssid, creds.password);

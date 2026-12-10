@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>A production-grade, secure, and scalable BLE provisioning library for ESP32/ESP32-C6</strong>
+  <strong>An ESP32 BLE and Wi-Fi provisioning library under verification</strong>
 </p>
 
 <p align="center">
@@ -450,7 +450,7 @@ Built on insights from:
 WiBLE makes it easy. Simply include the library, set the security level, and call `provisioner.startProvisioning()`. The device will advertise via BLE, allowing your mobile app to connect and send WiFi credentials securely.
 
 ### Is WiBLE secure?
-Yes! WiBLE uses **ECDH (Elliptic Curve Diffie-Hellman)** for key exchange and **AES-256** for encryption. This ensures that your WiFi credentials are never exposed in plain text over the air.
+Use disposable Wi-Fi credentials on an isolated test network. Secure provisioning still needs verification of session establishment, peer authentication, and authenticated credential transfer. NONE mode accepts plaintext.
 
 ### Does it support ESP32-C3 and ESP32-S3?
 Yes, WiBLE supports all ESP32 variants including ESP32-C3, ESP32-S3, and ESP32-C6, as long as they support Bluetooth Low Energy.

@@ -92,7 +92,7 @@ bool WiBLE::begin(const ProvisioningConfig& config) {
         wifiConfig.persistCredentials = config.persistCredentials;
         wifiManager->initialize(wifiConfig);
     }
-    if (orchestrator) orchestrator->initialize();
+    if (orchestrator) orchestrator->initialize(config.securityLevel);
     
     initialized = true;
     startTime = millis();
@@ -173,9 +173,6 @@ Result<bool> WiBLE::provisionManually(const WiFiCredentials& credentials) {
     }
     
     if (wifiManager) {
-        if (config.persistCredentials) {
-            wifiManager->saveCredentials(credentials.ssid, credentials.password);
-        }
         return connectWiFi(credentials);
     }
     

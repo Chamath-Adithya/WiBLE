@@ -14,7 +14,7 @@ However, full compilation requires the actual ESP32 SDK headers.
 
 To verify the State Machine logic (which is platform-independent):
 ```bash
-g++ -c src/StateManager.cpp tests/mocks/Arduino.cpp -I src -I src/utils -I tests/mocks -DARDUINO=100 -std=c++17
+g++ -fsyntax-only src/StateManager.cpp tests/mocks/Arduino.cpp -I src -I src/utils -I tests/mocks -DARDUINO=100 -std=c++17
 ```
 
 ### Mocks
