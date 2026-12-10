@@ -3,6 +3,7 @@
  */
 
 #include "ProvisioningOrchestrator.h"
+#include <algorithm>
 #include "BLEManager.h"
 #include "SecurityManager.h"
 #include "StateManager.h"
@@ -40,38 +41,18 @@ void ProvisioningOrchestrator::processBLEData(const String& characteristicUUID, 
 void ProvisioningOrchestrator::handleCredentials(const std::vector<uint8_t>& data) {
     LogManager::info("Received credentials packet (" + String((int)data.size()) + " bytes)");
     
-    const bool requiresSession = securityLevel == SecurityLevel::SECURE ||
-                                 securityLevel == SecurityLevel::ENTERPRISE;
-    if (requiresSession && (!securityManager || !securityManager->isSessionEstablished())) {
-        sendResponse("ERROR", "Secure session required");
+    if (securityLevel != SecurityLevel::NONE) {
+        sendResponse("ERROR", "Authenticated BLE provisioning unavailable");
         return;
     }
-    
-    // 1. Decrypt
-    std::vector<uint8_t> decryptedData;
-    if (securityManager && securityManager->isSessionEstablished()) {
-        EncryptedMessage msg;
-        // Assuming data format: [IV (16 bytes)] [Ciphertext]
-        if (data.size() > 16) {
-            msg.iv.assign(data.begin(), data.begin() + 16);
-            msg.ciphertext.assign(data.begin() + 16, data.end());
-            decryptedData = securityManager->decrypt(msg);
-        } else {
-            LogManager::error("Invalid encrypted packet size");
-            return;
-        }
-    } else {
-        // Plaintext (for testing or OPEN security)
-        decryptedData = data;
-    }
-    
-    if (decryptedData.empty()) {
-        LogManager::error("Decryption failed or empty data");
-        sendResponse("ERROR", "Decryption failed");
+
+    if (data.empty() || data.size() > 512 ||
+        std::find(data.begin(), data.end(), 0) != data.end()) {
+        sendResponse("ERROR", "Invalid packet");
         return;
     }
-    
-    String jsonStr((char*)decryptedData.data(), decryptedData.size());
+
+    String jsonStr(reinterpret_cast<const char*>(data.data()), data.size());
     
     // 2. Parse
     WiFiCredentials creds = parseCredentials(jsonStr);
@@ -81,11 +62,19 @@ void ProvisioningOrchestrator::handleCredentials(const std::vector<uint8_t>& dat
         return;
     }
     
-    // 3. Connect
-    stateManager->handleEvent(StateEvent::CREDENTIALS_RECEIVED);
-    stateManager->handleEvent(StateEvent::WIFI_CONNECT_STARTED);
-    if (wifiManager) {
-        wifiManager->connect(creds.ssid, creds.password);
+    if (!wifiManager || !stateManager->handleEvent(StateEvent::CREDENTIALS_RECEIVED)) {
+        sendResponse("ERROR", "Device is outside the provisioning flow");
+        return;
+    }
+
+    const auto result = wifiManager->connect(creds.ssid, creds.password);
+    if (result.success) {
+        stateManager->handleEvent(StateEvent::WIFI_CONNECTED);
+        bleManager->stopAdvertising();
+        sendResponse("SUCCESS", "WiFi connected");
+    } else {
+        stateManager->handleEvent(StateEvent::WIFI_CONNECTION_FAILED);
+        sendResponse("ERROR", "WiFi connection failed");
     }
 }
 
@@ -128,7 +117,7 @@ void ProvisioningOrchestrator::sendResponse(const String& status, const String& 
 
 void ProvisioningOrchestrator::onWiFiConnected(const ConnectionInfo& info) {
     stateManager->handleEvent(StateEvent::WIFI_CONNECTED);
-    sendResponse("SUCCESS", "Connected to " + info.ssid);
+    sendResponse("SUCCESS", "WiFi connected");
 }
 
 void ProvisioningOrchestrator::onWiFiDisconnected(WiFiDisconnectReason reason) {

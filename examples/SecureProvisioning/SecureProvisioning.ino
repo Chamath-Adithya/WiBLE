@@ -1,6 +1,6 @@
 /*
  * Secure provisioning bench example for ESP32.
- * The firmware rejects credential writes without an established secure session.
+ * The firmware rejects all BLE credential writes in SECURE mode.
  * Peer authentication and session establishment still require integration work.
  *
  * Author: Chamath Adithya (SOLVEO)

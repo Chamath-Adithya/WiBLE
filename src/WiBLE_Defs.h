@@ -34,10 +34,10 @@ enum class ProvisioningState {
 };
 
 enum class SecurityLevel {
-    NONE,           // No encryption (dev only)
-    BASIC,          // Simple pairing
-    SECURE,         // ECDH + AES-128
-    ENTERPRISE      // ECDH + AES-256 + Certificate pinning
+    NONE,           // Plaintext isolated bench mode
+    BASIC,          // Reserved; BLE credentials refused
+    SECURE,         // Reserved; BLE credentials refused
+    ENTERPRISE      // Reserved; BLE credentials refused
 };
 
 enum class ErrorCode {

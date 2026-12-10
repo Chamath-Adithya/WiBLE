@@ -12,7 +12,9 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
+#if defined(CONFIG_BT_BLUEDROID_ENABLED)
 #include <BLE2902.h>
+#endif
 #include <functional>
 #include <map>
 #include <queue>
@@ -537,7 +539,9 @@ public:
     
     void onConnect(BLEServer* server) override;
     void onDisconnect(BLEServer* server) override;
+#if defined(CONFIG_BT_BLUEDROID_ENABLED)
     void onMtuChanged(BLEServer* server, esp_ble_gatts_cb_param_t* param) override;
+#endif
 
 private:
     BLEManager* manager;

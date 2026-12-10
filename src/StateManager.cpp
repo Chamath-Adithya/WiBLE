@@ -219,6 +219,15 @@ void StateManager::defineDefaultTransitions() {
                                  ProvisioningState::BLE_CONNECTED));
                                  
     // CONNECTED -> AUTHENTICATING
+    addTransition(StateTransition(ProvisioningState::BLE_ADVERTISING,
+                                 StateEvent::STOP_ADVERTISING,
+                                 ProvisioningState::IDLE));
+    addTransition(StateTransition(ProvisioningState::BLE_CONNECTED,
+                                 StateEvent::STOP_ADVERTISING,
+                                 ProvisioningState::IDLE));
+    addTransition(StateTransition(ProvisioningState::BLE_CONNECTED,
+                                 StateEvent::CREDENTIALS_RECEIVED,
+                                 ProvisioningState::CONNECTING_WIFI));
     addTransition(StateTransition(ProvisioningState::BLE_CONNECTED, 
                                  StateEvent::AUTH_STARTED, 
                                  ProvisioningState::AUTHENTICATING));
@@ -238,10 +247,10 @@ void StateManager::defineDefaultTransitions() {
                                  StateEvent::WIFI_CONNECTED, 
                                  ProvisioningState::PROVISIONED));
                                  
-    // CONNECTING_WIFI -> ERROR
+    // Keep the connected BLE client available for retry.
     addTransition(StateTransition(ProvisioningState::CONNECTING_WIFI, 
                                  StateEvent::WIFI_CONNECTION_FAILED, 
-                                 ProvisioningState::ERROR));
+                                 ProvisioningState::BLE_CONNECTED));
                                  
     // ERROR -> IDLE (Recovery)
     addTransition(StateTransition(ProvisioningState::ERROR, 
