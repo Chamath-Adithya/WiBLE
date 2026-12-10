@@ -4,6 +4,7 @@
 
 #include "SecurityManager.h"
 #include "utils/LogManager.h"
+#include <mbedtls/platform_util.h>
 #include <Preferences.h> // For secure storage on ESP32
 
 namespace WiBLE {
@@ -59,24 +60,14 @@ void SecurityManager::reset() {
 bool SecurityManager::generateKeyPair() {
     if (!initialized) return false;
     
-    int ret = mbedtls_ecdh_gen_public(&ecdhContext.grp, &ecdhContext.d, &ecdhContext.Q, 
-                                     mbedtls_ctr_drbg_random, &ctrDrbgContext);
-    if (ret != 0) {
-        LogManager::error("ECDH gen public failed: " + String(ret));
+    uint8_t encoded[128];
+    size_t size = 0;
+    if (mbedtls_ecdh_make_public(&ecdhContext, &size, encoded, sizeof(encoded),
+                                 mbedtls_ctr_drbg_random, &ctrDrbgContext) != 0) {
+        keyPair.clear();
         return false;
     }
-    
-    // Export public key
-    uint8_t buf[128];
-    size_t olen = 0;
-    ret = mbedtls_mpi_write_binary(&ecdhContext.Q.X, buf, mbedtls_mpi_size(&ecdhContext.grp.P));
-    
-    if (ret != 0) {
-        LogManager::error("Failed to export public key");
-        return false;
-    }
-    
-    keyPair.publicKey.assign(buf, buf + mbedtls_mpi_size(&ecdhContext.grp.P));
+    keyPair.publicKey.assign(encoded, encoded + size);
     keyPair.generatedAt = millis();
     keyPair.isValid = true;
     
@@ -88,32 +79,22 @@ std::vector<uint8_t> SecurityManager::getPublicKey() const {
 }
 
 bool SecurityManager::computeSharedSecret(const std::vector<uint8_t>& peerPublicKey) {
-    if (!initialized || peerPublicKey.empty()) return false;
-    
-    // Import peer public key
-    // Note: This is a simplified version. In real mbedTLS usage, we need to handle MPI parsing carefully.
-    // For this implementation, we assume raw binary format of X coordinate (Curve25519 style)
-    
-    int ret = mbedtls_mpi_read_binary(&ecdhContext.Qp.X, peerPublicKey.data(), peerPublicKey.size());
-    if (ret != 0) return false;
-    
-    ret = mbedtls_mpi_lset(&ecdhContext.Qp.Z, 1);
-    if (ret != 0) return false;
-    
-    ret = mbedtls_ecdh_compute_shared(&ecdhContext.grp, &ecdhContext.z, &ecdhContext.Qp, &ecdhContext.d,
-                                      mbedtls_ctr_drbg_random, &ctrDrbgContext);
-                                      
-    if (ret != 0) {
-        LogManager::error("ECDH compute shared failed: " + String(ret));
+    SecurityUtils::secureWipe(sharedSecret);
+    if (!initialized || !keyPair.isValid || peerPublicKey.size() != 33) return false;
+
+    if (mbedtls_ecdh_read_public(&ecdhContext, peerPublicKey.data(), peerPublicKey.size()) != 0) {
         return false;
     }
-    
-    // Export shared secret
-    uint8_t buf[128];
-    ret = mbedtls_mpi_write_binary(&ecdhContext.z, buf, mbedtls_mpi_size(&ecdhContext.grp.P));
-    
-    sharedSecret.assign(buf, buf + mbedtls_mpi_size(&ecdhContext.grp.P));
-    
+    uint8_t secret[32] = {};
+    size_t size = 0;
+    const int result = mbedtls_ecdh_calc_secret(&ecdhContext, &size, secret, sizeof(secret),
+                                               mbedtls_ctr_drbg_random, &ctrDrbgContext);
+    if (result == 0 && size == sizeof(secret)) {
+        sharedSecret.assign(secret, secret + size);
+    }
+    mbedtls_platform_zeroize(secret, sizeof(secret));
+    if (sharedSecret.empty()) return false;
+
     return true;
 }
 

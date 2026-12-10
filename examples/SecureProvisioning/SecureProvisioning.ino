@@ -1,72 +1,32 @@
 /*
- * Secure Provisioning Example
- * 
- * This example demonstrates how to use WiBLE's secure provisioning mode.
- * It uses ECDH (Elliptic Curve Diffie-Hellman) for key exchange and 
- * AES-256 for encrypting credentials.
- * 
- * Security Features:
- * - Perfect Forward Secrecy via ECDH
- * - AES-256 Encryption for all sensitive data
- * - Proof of Possession (PoP) optional
- * 
+ * Secure provisioning bench example for ESP32.
+ * The firmware rejects all BLE credential writes in SECURE mode.
+ * Peer authentication and session establishment still require integration work.
+ *
  * Author: Chamath Adithya (SOLVEO)
  */
 
 #include <WiBLE.h>
 
-using namespace WiBLE;
-
-// Global provisioner instance
-WiBLE provisioner;
+WiBLE::WiBLE provisioner;
 
 void setup() {
     Serial.begin(115200);
-    
-    // 1. Configure Provisioning
-    ProvisioningConfig config;
+
+    WiBLE::ProvisioningConfig config;
     config.deviceName = "WiBLE-Secure";
-    
-    // CRITICAL: Set security level to SECURE
-    // This enables ECDH key exchange and AES-256 encryption
-    config.securityLevel = SecurityLevel::SECURE;
-    
-    // Optional: Set a Proof of Possession (PoP) string
-    // The user must enter this in the app to authenticate
-    // config.proofOfPossession = "123456"; 
-    
-    // 2. Initialize
+    config.securityLevel = WiBLE::SecurityLevel::SECURE;
+
     if (!provisioner.begin(config)) {
-        Serial.println("Failed to initialize WiBLE!");
+        Serial.println("Failed to initialize WiBLE");
         return;
     }
-    
-    // 3. Register Callbacks
-    
-    // Called when WiFi is successfully connected
-    provisioner.onWiFiConnected([](String ssid, String ip) {
-        Serial.println("--------------------------------");
-        Serial.printf("Securely Connected to: %s\n", ssid.c_str());
-        Serial.printf("IP Address: %s\n", ip.c_str());
-        Serial.println("--------------------------------");
-    });
-    
-    // Called when provisioning starts (BLE connected)
-    provisioner.onProvisioningStart([]() {
-        Serial.println("Device connected via BLE. Starting secure session...");
-    });
-    
-    // Called on errors
-    provisioner.onError([](ErrorCode code, String msg, bool canRetry) {
-        Serial.printf("Error [%d]: %s\n", (int)code, msg.c_str());
-    });
-    
-    // 4. Start Provisioning
-    Serial.println("Starting Secure Provisioning...");
-    provisioner.startProvisioning();
+
+    if (!provisioner.startProvisioning()) {
+        Serial.println("Failed to start provisioning");
+    }
 }
 
 void loop() {
-    // CRITICAL: Must be called in the loop to handle BLE/WiFi events
     provisioner.loop();
 }

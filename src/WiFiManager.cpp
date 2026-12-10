@@ -25,6 +25,7 @@ bool WiFiManager::initialize(const WiFiConfig& config) {
     this->config = config;
     
     // Set mode to STATION (client)
+    WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
     
     // Configure auto-reconnect
@@ -106,7 +107,7 @@ std::vector<NetworkInfo> WiFiManager::scanNetworks(bool showHidden) {
 ConnectionResult WiFiManager::connect(const String& ssid, const String& password, WiFiSecurityType securityType) {
     ConnectionResult result;
     
-    LogManager::info("Connecting to WiFi: " + ssid);
+    LogManager::info("Connecting to WiFi");
     
     if (ssid.isEmpty()) {
         result.success = false;
@@ -192,6 +193,7 @@ bool WiFiManager::loadCredentials(String& ssid, String& password) {
 }
 
 void WiFiManager::clearCredentials() {
+    WiFi.disconnect(false, true);
     Preferences prefs;
     if (prefs.begin("wible_creds", false)) {
         prefs.clear();

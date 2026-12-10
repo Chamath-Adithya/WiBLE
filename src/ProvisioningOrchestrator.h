@@ -26,7 +26,7 @@ public:
         SecurityManager* secMgr
     );
     
-    void initialize();
+    void initialize(SecurityLevel level = SecurityLevel::SECURE);
     
     // Handle incoming data from BLE
     void processBLEData(const String& characteristicUUID, const std::vector<uint8_t>& data);
@@ -40,6 +40,7 @@ private:
     BLEManager* bleManager;
     WiFiManager* wifiManager;
     SecurityManager* securityManager;
+    SecurityLevel securityLevel = SecurityLevel::SECURE;
     
     void handleCredentials(const std::vector<uint8_t>& data);
     void handleControlCommand(const std::vector<uint8_t>& data);

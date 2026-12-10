@@ -16,3 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Missing `TODO` sections throughout the core C++ files have been resolved.
+
+### Provisioning review
+- Restrict BLE credentials to explicitly selected plaintext bench mode until an authenticated transport is integrated.
+- Start advertising from the public provisioning entry point and connect BLE events to the state machine.
+- Add compile compatibility for Arduino ESP32 2.x and 3.x BLE interfaces and use public mbedTLS ECDH APIs for experimental helpers.
+- Add host regressions for refused credentials, Wi-Fi failure, retry, and reset state.
